@@ -10,6 +10,8 @@ Fedora (Workstation, KDE Plasma and the other spins; up to Fedora 45), Arch and 
 
 Afterwards, log out and pick **i3** at the login screen; the installer tells you where for yours. GNOME's login screen: click your name, then the gear icon at the bottom right. KDE: the "Desktop Session" menu under the password box (SDDM: the session menu at the bottom left). Linux Mint, Ubuntu flavours and other LightDM login screens: the small round icon next to your name, or the session icon at the top right. GNOME and KDE themselves run on Wayland only now, but their login screens still start X11 sessions like i3.
 
+On AMD graphics the installer adds the X server's AMD driver (Fedora: `xorg-x11-drv-amdgpu`). GNOME and KDE don't use it, so it's often missing. Without it, X falls back to a generic driver that can lock up newer AMD chips (such as the Steam Machine's) as soon as i3 starts. The uninstaller leaves the driver installed.
+
 On Ubuntu 24.04 and Linux Mint 22, which don't package Ghostty or fastfetch, the installer gets them as `.deb` files: Ghostty 1.3.1 (the last version for Ubuntu 24.04) from [ghostty-ubuntu](https://github.com/mkasberg/ghostty-ubuntu), the community package listed on ghostty.org, and fastfetch from its own releases. Both are installed with apt, so the uninstaller removes them again.
 
 ```bash

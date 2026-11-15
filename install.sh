@@ -187,7 +187,7 @@ fi
 #  abort the installation of everything else.
 # =============================================================================
 packages_for() {
-  local common="polybar picom dunst rofi kitty feh maim xdotool xclip xss-lock i3lock imagemagick
+  local common="polybar picom dunst rofi kitty feh maim xdotool xclip xss-lock i3lock imagemagick|ImageMagick
     brightnessctl pamixer playerctl pavucontrol redshift numlockx jq curl unzip arandr git mpv xdg-utils
     fontconfig lxappearance fastfetch python3 bluez blueman clipmenu|copyq touchegg file"
   case "$FAMILY" in
@@ -205,6 +205,29 @@ packages_for() {
                   fonts-noto-color-emoji python3-gi python3-gi-cairo gir1.2-gtk-3.0 mesa-utils pulseaudio-utils sound-theme-freedesktop
                   swappy|flameshot $common" ;;
   esac
+  xorg_gpu_driver
+}
+
+# The X server's own driver for an AMD graphics chip (amdgpu, or radeon for older ones). Without it X falls back to
+# the generic "modesetting" driver, whose GPU acceleration (glamor) can lock up newer AMD chips: the whole computer
+# freezes as soon as i3 starts (seen on a Steam Machine, Navi 33). GNOME and KDE run on Wayland and never use it,
+# so a computer coming from them often does not have it. Intel, NVIDIA and virtual machines: nothing to add.
+gpu_kernel_drivers() {
+  local d t
+  for d in "${I3DOTS_TEST_ROOT:-}"/sys/class/drm/card[0-9]*/device/driver; do
+    [ -L "$d" ] || continue
+    t="$(readlink "$d")"; printf '%s\n' "${t##*/}"
+  done | sort -u
+}
+xorg_gpu_driver() {
+  local k
+  for k in $(gpu_kernel_drivers); do
+    case "$FAMILY:$k" in
+      fedora:amdgpu) echo xorg-x11-drv-amdgpu ;;       fedora:radeon) echo xorg-x11-drv-ati ;;
+      arch:amdgpu)   echo xf86-video-amdgpu ;;         arch:radeon)   echo xf86-video-ati ;;
+      debian:amdgpu) echo xserver-xorg-video-amdgpu ;; debian:radeon) echo xserver-xorg-video-radeon ;;
+    esac
+  done
 }
 
 # Every package name the repositories offer, read ONCE (one query, a few seconds) - instead of asking the package
@@ -853,8 +876,16 @@ install_packages() {
     [ -n "$pick" ] && [ "$pick" != - ] && extras+=("$pick")
   done
 
-  local new=() p
-  for p in "${have[@]}" "${extras[@]}"; do pkg_installed "$p" || new+=("$p"); done   # (not installed yet: ours if it gets installed)
+  local new=() p gpu
+  gpu=" $(xorg_gpu_driver | tr '\n' ' ') "
+  for p in "${have[@]}" "${extras[@]}"; do
+    pkg_installed "$p" && continue
+    case "$gpu" in
+      # the graphics driver is not recorded as ours: the uninstaller leaves it, other X sessions may need it too
+      *" $p "*) say "AMD graphics: adding the X server's AMD driver ($p) - without it i3 can freeze the computer" ;;
+      *) new+=("$p") ;;                            # (not installed yet: ours if it gets installed)
+    esac
+  done
   say "installing $(( ${#have[@]} + ${#extras[@]} )) packages"
   if ! pkg_install "${have[@]}" "${extras[@]}"; then
     # Fedora: once more, letting dnf leave out a package that cannot be installed (a conflict with something your
@@ -1253,6 +1284,9 @@ if [ "$dry" -eq 0 ]; then
   if [ "$FAMILY" = fedora ] && ! rpm -q xorg-x11-server-Xorg >/dev/null 2>&1; then
     warn "Xorg server is not installed - i3 cannot start without it:  sudo dnf install xorg-x11-server-Xorg"
   fi
+  for p in $(xorg_gpu_driver); do
+    pkg_installed "$p" || warn "the X server's AMD graphics driver is missing - without it i3 can freeze the computer at login. Install it first:  $(case "$FAMILY" in fedora) echo sudo dnf install;; arch) echo sudo pacman -S;; debian) echo sudo apt install;; esac) $p"
+  done
 fi
 
 # ---- summary -------------------------------------------------------------------------
