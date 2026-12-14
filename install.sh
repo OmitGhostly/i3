@@ -1208,7 +1208,7 @@ install_cursor
 [ "$first_install" -eq 1 ] && run rm -f "${XDG_CACHE_HOME:-$HOME/.cache}/i3/first-run-done" \
   "${XDG_STATE_HOME:-$HOME/.local/state}/i3wm-dots/first-run-done"
 
-# ---- updates: after a system update, a check for a newer config (a notification; installing is up to you) ---------
+# ---- updates: after a system update, a check for a newer config (a notification; or installed: --auto-install) ----
 # (i3dots-update = ~/.config/i3/scripts/Update.sh; the pacman / dnf / apt hook asks it to check after a system update)
 setup_updates() {
   local state="${XDG_DATA_HOME:-$HOME/.local/share}/i3wm-dots-updater" url="" unit="$cfg/systemd/user/i3dots-update.service"
@@ -1234,7 +1234,7 @@ setup_updates() {
   # (the systemd unit the system hooks start - see Update.sh --install-hook)
   cat >"$unit" <<'UNIT'
 [Unit]
-Description=Check GitHub for a newer i3wm-dots desktop config (started after a system update)
+Description=Check GitHub for a newer i3wm-dots desktop config, and with --auto-install install it (after a system update)
 
 [Service]
 Type=oneshot

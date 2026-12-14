@@ -5,7 +5,9 @@
 # small system hook asks your session to CHECK for a newer version. The check fetches the newest version of the
 # repo into a private copy
 # (~/.local/share/i3wm-dots-updater/repo) and, when there is a newer one, shows a notification - once per new
-# version. Nothing is installed until you run "i3dots-update" yourself.
+# version. Nothing is installed until you run "i3dots-update" yourself - unless you turned on
+# "i3dots-update --auto-install": then the system update installs the new version by itself (same as running
+# i3dots-update: your Settings are kept, the version before is kept for --undo, a notification says what changed).
 # Installing re-installs the config files the quick way (install.sh --update: no packages, no password). What you
 # set in the Settings window (colours, bar style, keybindings, mouse, monitors...) is kept; files you edited by hand
 # in ~/.config/i3, ghostty, polybar, ... are replaced - the version before the update is kept, and
@@ -16,6 +18,8 @@
 #   i3dots-update --check         only say whether there is a newer version
 #   i3dots-update --undo          go back to the config from before the last update
 #   i3dots-update --off / --on    turn the checks after system updates off / on again
+#   i3dots-update --auto-install  let a system update install a newer version by itself (not just tell)
+#   i3dots-update --notify-only   back to a notification only (the default)
 #   i3dots-update --status        show the settings and the last update
 #   i3dots-update --install-hook  set up the pacman / dnf / apt hook (asks for your password once)
 #   i3dots-update --remove-hook   take it away again
@@ -319,6 +323,7 @@ undo() {
 }
 
 auto_on() { [ ! -f "$state/off" ]; }
+auto_install() { [ -f "$state/auto-install" ]; }   # (i3dots-update --auto-install: install, not just tell)
 
 # ------------------------------------------------------------------ commands
 exec 9>"$state/lock"
@@ -326,9 +331,26 @@ case "$mode" in
   --install-hook) install_hook; exit $? ;;
   --remove-hook)  remove_hook; exit $? ;;
   --off)    : >"$state/off"; echo "no more checks after system updates (i3dots-update still updates by hand)"; exit 0 ;;
-  --on)     rm -f "$state/off"; echo "after a system update you get a notification when a newer version is out"; exit 0 ;;
+  --on)     rm -f "$state/off"
+            if auto_install; then echo "after a system update a newer version is installed by itself"
+            else echo "after a system update you get a notification when a newer version is out"; fi
+            exit 0 ;;
+  --auto-install)
+            rm -f "$state/off"; : >"$state/auto-install"
+            echo "from now on a system update (pacman -Syu / dnf upgrade / apt upgrade) also installs a newer version of"
+            echo "this desktop config by itself. Your Settings are kept; files you changed by hand in ~/.config are"
+            echo "replaced (i3dots-update --undo puts them back). Back to a notification only: i3dots-update --notify-only"
+            [ -x "$hook_bin" ] && grep -qxF "$(id -un)" "$users_file" 2>/dev/null \
+              || echo "(the system hook is not set up yet - run once: i3dots-update --install-hook)"
+            exit 0 ;;
+  --notify-only)
+            rm -f "$state/off" "$state/auto-install"
+            echo "after a system update you get a notification when a newer version is out (installing is up to you)"
+            exit 0 ;;
   --status)
-    echo "checks after system updates: $(auto_on && echo "on (a notification when a newer version is out; installing is up to you)" || echo off)"
+    if ! auto_on; then echo "checks after system updates: off"
+    elif auto_install; then echo "checks after system updates: on - a newer version is installed by itself (i3dots-update --notify-only: just tell)"
+    else echo "checks after system updates: on (a notification when a newer version is out; installing is up to you - i3dots-update --auto-install: by itself)"; fi
     echo "repo:              $(repo_url)"
     a="$(cat "$state/applied" 2>/dev/null)"; echo "installed version: ${a:0:7}${a:+ }$( [ -n "$a" ] && git -C "$repo" log -1 --format='(%cd) %s' --date=short "$a" 2>/dev/null)"
     n="$(cat "$state/available" 2>/dev/null)"
@@ -346,24 +368,26 @@ case "$mode" in
     exit 0 ;;
   --undo)   flock -w 300 9 || exit 1; undo; exit $? ;;
   --auto)
-    # (the system hook, after a system update: check and tell - installing is up to you)
+    # (the system hook, after a system update: check and tell - or, with --auto-install, install it)
     auto_on || { say "checks after system updates are off"; exit 0; }
     flock -n 9 || exit 0            # one is already running
-    check; exit $? ;;
+    if auto_install; then update; else check; fi; exit $? ;;
   --login)
     auto_on || exit 0
     remember_session
     # catch up on a system update that happened while you were logged out; else a notification that could not
     # be shown before (no notification service at the time) comes now
     if system_updated; then todo=check
+    elif auto_install && [ -s "$state/available" ] && [ "$(cat "$state/available")" != "$(cat "$state/applied" 2>/dev/null)" ]; then todo=update
     elif [ -s "$state/available" ] && [ "$(cat "$state/available")" != "$(cat "$state/notified" 2>/dev/null)" ]; then todo=tell_available
     else exit 0; fi
+    [ "$todo" = check ] && auto_install && todo=update
     sleep "${I3DOTS_LOGIN_DELAY:-20}"  # let the network and the notification service come up first
     flock -n 9 || exit 0
     "$todo"; exit $? ;;
   now|--now)
     flock -w 300 9 || { echo "another update is running"; exit 1; }
     update; exit $? ;;
-  -h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h|--help) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   *) echo "unknown option: $mode (try --help)" >&2; exit 2 ;;
 esac

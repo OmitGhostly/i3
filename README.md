@@ -30,11 +30,19 @@ The file manager is [yazi](https://yazi-rs.github.io), opened in the terminal; f
 
 ## Updates
 
-After a system update (`pacman -Syu`, `dnf upgrade`, `apt upgrade`) you get a notification when a newer version of this config is on GitHub. Nothing changes until you install it:
+To update to the newest version, run:
 
 ```bash
 i3dots-update
 ```
+
+After a system update (`sudo pacman -Syu`, `sudo dnf upgrade`, `sudo apt upgrade`) you also get a notification when a newer version of this config is on GitHub. Nothing changes until you install it. To have the system update install it by itself instead, run this once:
+
+```bash
+i3dots-update --auto-install
+```
+
+`i3dots-update --notify-only` goes back to just the notification.
 
 What you set in the Settings window is kept. Files you edited by hand in `~/.config` (the Ghostty config, the i3 config...) are replaced, and `i3dots-update --undo` puts back the version from before. Your own Ghostty settings belong in `~/.config/ghostty-local.conf`: Ghostty reads it last, and updates never touch it.
 
@@ -43,7 +51,16 @@ What you set in the Settings window is kept. Files you edited by hand in `~/.con
 | `i3dots-update --check` | only say whether there is a newer version |
 | `i3dots-update --status` | the installed version, and a newer one if there is |
 | `i3dots-update --undo` | go back to the config from before the last update |
+| `i3dots-update --auto-install` / `--notify-only` | system updates install a newer version by themselves / only tell you |
 | `i3dots-update --off` / `--on` | no more checks after system updates / checks again |
+
+If your shell says `i3dots-update: command not found`, try `~/.local/bin/i3dots-update` (that folder is not on your PATH). If that is missing too, your install is older than the updater, so update by installing again:
+
+```bash
+git clone --depth 1 https://github.com/OmitGhostly/i3.git i3-new
+cd i3-new
+./install.sh
+```
 
 ## Uninstall
 
