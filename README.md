@@ -1,6 +1,6 @@
 # i3
 
-Monochrome i3 desktop, with a Settings window (`SUPER + ALT + M`) for network (Wi-Fi, Ethernet, IP and DNS, VPN, proxy), Bluetooth, sound, displays and brightness, power modes (power saver, balanced, performance), the wallpaper (and a wallpaper slideshow), the look (including a 12- or 24-hour clock) and the keys. The cursor is [Capitaine Cursors](assets/cursors).
+Monochrome i3 desktop, with a Settings window (`SUPER + ALT + M`) for network (Wi-Fi, Ethernet, IP and DNS, VPN, proxy), Bluetooth, sound, displays and brightness, power modes (power saver, balanced, performance), the wallpaper (and a wallpaper slideshow), the look (including a 12- or 24-hour clock, and a Classic i3 style: i3's own title bars, bar and dmenu-style launcher, one click back to Monochrome) and the keys. The cursor is [Capitaine Cursors](assets/cursors).
 
 ![desktop](docs/desktop.png)
 
